@@ -1,6 +1,11 @@
 import numpy as np
 from typing import Optional
 
+def softmax(Z: np.ndarray) -> np.ndarray:
+    exp_Z = np.exp(Z - np.max(Z, axis=1, keepdims=True))
+    y_hat = exp_Z / np.sum(exp_Z, axis=1, keepdims=True)
+    return y_hat
+
 class SoftmaxCrossEntropy:
     def __init__(self) -> None :
         self.y_hat : Optional[np.ndarray] = None
@@ -9,11 +14,8 @@ class SoftmaxCrossEntropy:
     def forward(self, Z: np.ndarray, y_true: np.ndarray) -> float:
         self.y_true = y_true
 
-        # Preventing overflow
-        exp_Z = np.exp(Z - np.max(Z, axis=1, keepdims=True))
-
         # Calculating the result of softmax function
-        y_hat = exp_Z / np.sum(exp_Z, axis=1, keepdims=True)
+        y_hat = softmax(Z)
         self.y_hat = y_hat
 
         # Testing if row sums add up to 1

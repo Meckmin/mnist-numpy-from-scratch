@@ -1,5 +1,5 @@
 import numpy as np
-from .softmax_cross_entropy import SoftmaxCrossEntropy
+from .softmax_cross_entropy import SoftmaxCrossEntropy, softmax
 
 class Model:
     def __init__(self, layers: list, loss: SoftmaxCrossEntropy) -> None:
@@ -23,6 +23,9 @@ class Model:
     def predict(self, X: np.ndarray) -> np.ndarray:
         logits = self.forward(X)
         return np.argmax(logits, axis=1)
+
+    def predict_proba(self, X) -> np.ndarray:
+        return softmax(self.forward(X))
 
 
 

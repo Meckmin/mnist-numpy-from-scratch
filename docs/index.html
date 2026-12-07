@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Handwritten Digit Recognition | NumPy from Scratch</title>
+  <meta name="description" content="Draw a digit. A neural network trained from scratch in NumPy recognizes it, running entirely in your browser." />
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --card: #ffffff;
+      --border: #e4e2dc;
+      --text: #1d1d1b;
+      --muted: #6b6a66;
+      --track: #eceae4;
+      --accent: #2a78d6;
+      --accent-soft: #9cc0ea;
+      --radius: 14px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161615;
+        --card: #1f1f1d;
+        --border: #34332f;
+        --text: #f1f0ec;
+        --muted: #a3a19b;
+        --track: #2c2b28;
+        --accent: #5b9be6;
+        --accent-soft: #34567f;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 920px; margin: 0 auto; padding: 40px 20px 32px; }
+    header h1 { font-size: clamp(1.5rem, 3.5vw, 2rem); line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+    header p { margin: 0; color: var(--muted); max-width: 62ch; }
+    header a, footer a { color: var(--accent); text-decoration: none; }
+    header a:hover, footer a:hover { text-decoration: underline; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 28px; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; }
+
+    #pad {
+      display: block; width: 100%; aspect-ratio: 1; touch-action: none; cursor: crosshair;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .hint { color: var(--muted); font-size: 0.9rem; }
+    button {
+      font: inherit; font-weight: 600; padding: 8px 18px; border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+    }
+    button:hover { border-color: var(--muted); }
+
+    .result { display: flex; align-items: center; gap: 20px; margin-bottom: 18px; min-height: 96px; }
+    #digit { font-size: 4.5rem; font-weight: 700; line-height: 1; width: 1.1ch; text-align: center; font-variant-numeric: tabular-nums; }
+    #conf { color: var(--muted); }
+    #conf strong { color: var(--text); font-size: 1.25rem; }
+
+    .bars { display: grid; gap: 6px; margin-bottom: 22px; }
+    .bar { display: grid; grid-template-columns: 1.2ch 1fr 4.5ch; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+    .bar .n { font-weight: 600; }
+    .bar .track { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
+    .bar .fill { height: 100%; width: 0; background: var(--accent-soft); border-radius: 4px; transition: width 120ms ease-out; }
+    .bar.top .fill { background: var(--accent); }
+    .bar .pct { text-align: right; color: var(--muted); font-size: 0.85rem; }
+    .bar.top .pct { color: var(--text); font-weight: 600; }
+
+    .seen { display: flex; gap: 16px; align-items: center; }
+    #preview { width: 112px; height: 112px; image-rendering: pixelated; background: #000; border-radius: 6px; flex: none; }
+    .seen p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+    footer { margin-top: 28px; color: var(--muted); font-size: 0.9rem; }
+    footer p { margin: 0 0 6px; }
+    #status { color: var(--muted); }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Handwritten Digit Recognition</h1>
+    <p>
+      Draw a digit from 0 to 9. A small neural network that I built and trained
+      from scratch in NumPy (no PyTorch, no TensorFlow) will guess it, running entirely in your browser.
+      <a href="https://github.com/Meckmin/mnist-numpy-from-scratch" target="_blank" rel="noopener">Code on GitHub →</a>
+    </p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <p class="label">Draw a digit</p>
+      <canvas id="pad" width="400" height="400" aria-label="Drawing area"></canvas>
+      <div class="row">
+        <span class="hint" id="status">Loading model…</span>
+        <button id="clear" type="button">Clear</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <p class="label">Prediction</p>
+      <div class="result">
+        <div id="digit">–</div>
+        <div id="conf">Start drawing to see a prediction.</div>
+      </div>
+      <div class="bars" id="bars" aria-live="polite"></div>
+      <div class="seen">
+        <canvas id="preview" width="28" height="28" aria-label="Preprocessed 28 by 28 input"></canvas>
+        <p><strong>What the model sees.</strong> Your drawing after cropping, scaling to 20&nbsp;px,
+          centering by mass and placing it on a 28&times;28 canvas, the same format as MNIST.</p>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <p>Model: 784 → 128 → 10 MLP (Dense, ReLU, Dense, softmax), 98.05% accuracy on the MNIST test set.
+      Weights trained in Python; inference reimplemented in plain JavaScript.</p>
+  </footer>
+</main>
+
+<script src="digit.js"></script>
+<script>
+(function () {
+  "use strict";
+  const pad = document.getElementById("pad");
+  const ctx = pad.getContext("2d", { willReadFrequently: true });
+  const preview = document.getElementById("preview");
+  const pctx = preview.getContext("2d");
+  const statusEl = document.getElementById("status");
+  const digitEl = document.getElementById("digit");
+  const confEl = document.getElementById("conf");
+  const barsEl = document.getElementById("bars");
+
+  const BRUSH = 26; // px on the 400x400 canvas; gives MNIST-like stroke width after scaling
+  let model = null;
+  let drawing = false, last = null, pending = false;
+
+  // ----- Bars -----
+  const bars = [];
+  for (let d = 0; d < 10; d++) {
+    const row = document.createElement("div");
+    row.className = "bar";
+    row.innerHTML = `<span class="n">${d}</span><span class="track"><span class="fill"></span></span><span class="pct">0%</span>`;
+    barsEl.appendChild(row);
+    bars.push({ row, fill: row.querySelector(".fill"), pct: row.querySelector(".pct") });
+  }
+
+  // ----- Canvas -----
+  function clearPad() {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, pad.width, pad.height);
+    pctx.fillStyle = "#000";
+    pctx.fillRect(0, 0, 28, 28);
+    showEmpty();
+  }
+
+  function point(e) {
+    const r = pad.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (pad.width / r.width), y: (e.clientY - r.top) * (pad.height / r.height) };
+  }
+
+  function stroke(a, b) {
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = BRUSH;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  pad.addEventListener("pointerdown", (e) => {
+    if (!model) return;
+    drawing = true;
+    pad.setPointerCapture(e.pointerId);
+    last = point(e);
+    stroke(last, last); // a tap draws a dot
+    schedule();
+  });
+  pad.addEventListener("pointermove", (e) => {
+    if (!drawing) return;
+    const p = point(e);
+    stroke(last, p);
+    last = p;
+    schedule();
+  });
+  const stop = () => { if (drawing) { drawing = false; schedule(); } };
+  pad.addEventListener("pointerup", stop);
+  pad.addEventListener("pointercancel", stop);
+  document.getElementById("clear").addEventListener("click", clearPad);
+
+  // Predict at most once per animation frame while drawing.
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; predict(); });
+  }
+
+  // ----- Prediction -----
+  function predict() {
+    const { width: w, height: h } = pad;
+    const rgba = ctx.getImageData(0, 0, w, h).data;
+    const ink = Digit.rgbaToInk(rgba, h, w);
+    const out = Digit.preprocess(ink, h, w);
+    if (!out) { showEmpty(); return; }
+
+    const probs = Digit.predictProba(model, out.x);
+    const top = probs.indexOf(Math.max(...probs));
+    digitEl.textContent = top;
+    confEl.innerHTML = `<strong>${(probs[top] * 100).toFixed(1)}%</strong> confident`;
+    probs.forEach((p, d) => {
+      bars[d].fill.style.width = (p * 100).toFixed(1) + "%";
+      bars[d].pct.textContent = Math.round(p * 100) + "%";
+      bars[d].row.classList.toggle("top", d === top);
+    });
+    drawPreview(out.image);
+  }
+
+  function showEmpty() {
+    digitEl.textContent = "–";
+    confEl.textContent = model ? "Start drawing to see a prediction." : "";
+    bars.forEach((b) => { b.fill.style.width = "0"; b.pct.textContent = "0%"; b.row.classList.remove("top"); });
+    pctx.fillStyle = "#000";
+    pctx.fillRect(0, 0, 28, 28);
+  }
+
+  function drawPreview(image) {
+    const img = pctx.createImageData(28, 28);
+    for (let i = 0; i < 784; i++) {
+      const v = image[i];
+      img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = v;
+      img.data[4 * i + 3] = 255;
+    }
+    pctx.putImageData(img, 0, 0);
+  }
+
+  // ----- Load weights -----
+  async function init() {
+    clearPad();
+    try {
+      const [manifest, buffer] = await Promise.all([
+        fetch("weights.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+        fetch("weights.bin").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+      ]);
+      model = Digit.buildModel(manifest, buffer);
+      statusEl.textContent = "Draw anywhere in the box.";
+      confEl.textContent = "Start drawing to see a prediction.";
+      selfTest();
+    } catch (err) {
+      statusEl.textContent = "Could not load the model weights. Serve this folder over HTTP (not file://).";
+      console.error(err);
+    }
+  }
+
+  // Compare JS output with the probabilities Python computed (written by export_weights.py).
+  async function selfTest() {
+    try {
+      const r = await fetch("selftest.json");
+      if (!r.ok) return;
+      const { inputs, probs } = await r.json();
+      let maxDiff = 0;
+      inputs.forEach((x, i) => {
+        Digit.predictProba(model, x).forEach((p, j) => { maxDiff = Math.max(maxDiff, Math.abs(p - probs[i][j])); });
+      });
+      const ok = maxDiff < 1e-6;
+      console[ok ? "log" : "warn"](`[self-test] JS vs Python, max |Δp| = ${maxDiff.toExponential(2)} → ${ok ? "PASS" : "FAIL"}`);
+    } catch (_) { /* self-test is optional */ }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
