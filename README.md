@@ -1,5 +1,7 @@
 # MNIST Neural Network from Scratch Using Only NumPy
 
+**[▶ Try the live demo](https://meckmin.github.io/mnist-numpy-from-scratch/)**
+
 A modular neural network built from scratch using only NumPy. No PyTorch, no TensorFlow, no scikit-learn or any other external libraries. Every gradient was derived by hand and implemented as a layer with its own `forward` and `backward`, and verified numerically with gradient checking. The final model reaches **98.05% test accuracy** on MNIST.
 
 ## Highlights
@@ -134,6 +136,22 @@ The test set was evaluated **once**, after all choices were made.
 
 The weights are saved in `weights/model.npz` as `float32` (408 KB). Reloading them into a fresh model reproduces the original logits to within 1.2 × 10⁻⁶.
 
+## Web Demo
+
+The demo runs entirely in the browser. The weights trained in NumPy are exported
+with `export_weights.py`, and the preprocessing and forward pass are reimplemented
+in plain JavaScript (`docs/digit.js`). No server, no ML framework.
+
+Each drawing is preprocessed the same way MNIST was: crop to the bounding box,
+scale the longest side to 20 px, place it on a 28×28 canvas and shift the center
+of mass to the middle. The page also shows the 28×28 image the model actually sees.
+
+To check that the JavaScript port matches the Python model, the page recomputes a
+few outputs saved by Python and logs the difference to the browser console
+(max |Δp| ≈ 1e-15).
+
+There is also a Gradio version of the demo for running locally: `python app.py`.
+
 ## Limitations & Next Steps
 
 - **No translation invariance.** Every weight in the first Dense layer is tied to one pixel position, so a digit shifted by a few pixels looks like a completely different input. A convolutional layer fixes this; adding `Conv` and `Pooling` layers to this engine is the natural next step.
@@ -141,6 +159,10 @@ The weights are saved in `weights/model.npz` as `float32` (408 KB). Reloading th
 - **No regularization.** Dropout or weight decay could reduce the overfitting seen in long training; BatchNorm could stabilize larger learning rates.
 - **Single seed.** All results come from one run. Reporting mean ± std over several seeds would make the comparisons more reliable.
 - **Demo.** A browser demo where you draw a digit and the model predicts it, using the saved weights.
+- **Distribution shift.** MNIST is mostly American handwriting. A "1" written with a
+  long top stroke, as is common in Europe and Turkey, is classified as a 7 with ~100%
+  confidence. This also shows the model is overconfident: softmax outputs are not
+  calibrated probabilities.
 
 ## Project Structure
 
@@ -185,6 +207,12 @@ python plot_results.py   # draw the figures in figures/
 python evaluate.py       # train the final model, report test accuracy, save the weights
 pytest                   # run the unit tests and the gradient check
 ```
+
+## How This Was Built
+
+I wrote the engine, the training loop and the experiments myself, using Claude as a
+tutor for explanations, hints and code reviews. Claude wrote `plot_results.py`, the
+first draft of this README and the JavaScript version of the web demo (`docs/`).
 
 ## License
 
